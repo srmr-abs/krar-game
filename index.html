@@ -4,31 +4,44 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Mom Cat and Child Cat</title>
-    <meta name="claude:search" content="A small 3D cat game where Mom Cat and Child Cat never agree. Child Cat knocks things over and dodges, while Mom Cat tidies up and carries the child to the bath, dinner or bed. Play against the computer or with two players." />
+    <meta name="claude:search" content="A small 3D story game with Lord Ganesha, Mooshika the rat, modaks and two quarrelsome cats. Fetch modaks as Mooshika, catch the two cats, then rescue the child cat as the mother cat. For keyboard or touch." />
   </head>
   <body>
     <canvas id="game"></canvas>
 
     <div id="hud" hidden>
-      <p id="top"><span id="round"></span><span id="time"></span></p>
-      <div id="mess"><div id="mess-fill"></div><p id="mess-text"></p></div>
-      <p id="score"></p>
-      <div id="tools">
-        <button type="button" id="sound">Sound on</button>
-        <button type="button" id="quit">Menu</button>
+      <div id="head">
+        <p id="chapter"></p>
+        <p id="goal"></p>
+        <div id="tools">
+          <button type="button" id="sound">Sound on</button>
+          <button type="button" id="quit">Menu</button>
+        </div>
+      </div>
+      <div id="foot">
+        <p id="help"></p>
+        <button type="button" id="act">Dash</button>
       </div>
     </div>
 
     <p class="say" id="say-mom" hidden></p>
     <p class="say" id="say-child" hidden></p>
-    <p class="say" id="say-spot" hidden></p>
+    <p class="say" id="say-mouse" hidden></p>
     <p id="banner" hidden></p>
-    <p id="hint"></p>
+
+    <div id="talk" hidden>
+      <p id="who"></p>
+      <p id="line" aria-live="polite"></p>
+      <div id="talk-buttons">
+        <button type="button" id="skip">Skip</button>
+        <button type="button" id="next">Next</button>
+      </div>
+    </div>
 
     <div id="overlay">
       <div id="card">
-        <h1 id="title">Mom Cat and Child Cat</h1>
-        <p id="text">Loading the cats...</p>
+        <h1 id="title">The Modak Chase</h1>
+        <p id="text">Loading the story...</p>
         <div id="panel"></div>
       </div>
     </div>

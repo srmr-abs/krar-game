@@ -1,107 +1,96 @@
-// Mom Cat and Child Cat. They never agree about anything.
-// Child Cat knocks things over and dodges. Mom Cat tidies up, catches the child and carries them off.
+// The Modak Chase: a three chapter story with Lord Ganesha, Mooshika the rat, Mom Cat and Child Cat.
 import * as THREE from 'three';
-import { createBrain, kittenBrain, momBrain } from './ai';
 import { createCat } from './cats';
-import { input, setPlayers } from './engine/input';
+import { createBasket, createGanesha, createGarland, createModak, createMouse } from './characters';
+import { addShadow, createCourtyard } from './courtyard';
+import { input, resetInput } from './engine/input';
 import { beep, meow } from './engine/sound';
 import type { Stage } from './engine/stage';
-import { addShadow, createRoom, type Spot } from './room';
+import { CHAPTERS, ENDING, SUMMARY, TITLE, type Line, type Speaker } from './script';
 import {
-  createRound, distance, knockedCount, step,
-  ITEM_COUNT, KITTEN_NEEDS, WIGGLES_TO_ESCAPE,
-  type GameEvent, type Move, type Round,
-} from './rules';
+  createChase, createRescue, createToss, step,
+  FLIGHT_SECONDS, MODAKS_TO_CATCH,
+  type Chapter, type Point, type Runner, type StoryEvent,
+} from './story';
 
-export type Mode = 'child' | 'mom' | 'two';
-export type Match = { mode: Mode; index: number; wins: { child: number; mom: number } };
-
-const ROUNDS: {
-  name: string; spot: Spot; label: string; wall: string; floor: string; sky: string; back: string;
-  mom: string; child: string; job: string;
-}[] = [
-  { name: 'Bath time', spot: 'tub', label: 'Bath', wall: '#ffd6ba', floor: '#d9a066', sky: '#aee2ff', back: '#3b2f4a',
-    mom: 'Into the bath!', child: 'No bath!', job: 'into the tub' },
-  { name: 'Dinner time', spot: 'dinner', label: 'Greens', wall: '#cdeac0', floor: '#c98b5b', sky: '#ffb86b', back: '#3d2b3d',
-    mom: 'Eat your greens!', child: 'I want fish!', job: 'to the dinner bowl' },
-  { name: 'Bedtime', spot: 'bed', label: 'Bed', wall: '#9d97c9', floor: '#9a7458', sky: '#22305c', back: '#1b1830',
-    mom: 'Time for bed!', child: 'Not sleepy!', job: 'to bed' },
-];
-
-const LINES: Partial<Record<GameEvent, { mom?: string[]; child?: string[] }>> = {
-  knock: { child: ['Oops!', 'It slipped!', 'Bonk!'], mom: ['Not the vase!', 'Stop that!', 'Again?!'] },
-  tidy: { mom: ['Every single day...', 'Tidy at last.', 'Leave it alone!'] },
-  catch: { mom: ['Got you!', 'Come here, you.'], child: ['Let me go!', 'Unfair!'] },
-  escape: { child: ['Ha ha! Free!', 'Too slow!'], mom: ['Come back here!', 'Oh, you!'] },
-  putAway: { mom: ['Stay there.', 'And no splashing.'], child: ['Hmph!', 'I did not agree.'] },
-  free: { child: ["I'm out!", 'Back again!'], mom: ['Already?!'] },
-};
-
-const CHATTER = {
-  mom: ['Behave!', 'Come here!', 'Because I said so.', 'One, two...'],
-  child: ['No!', "Can't catch me!", 'You always say that!', 'Why?'],
-};
-
-const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)];
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)];
 
-export function createGame({ scene, camera }: Stage, resume?: Match) {
-  const room = createRoom(scene);
+type Bubble = 'mom' | 'child' | 'mouse';
+
+export function createGame({ scene, camera }: Stage, resume = 0) {
+  scene.background = new THREE.Color('#2b1d4a');
+  const courtyard = createCourtyard(scene);
+  const ganesha = createGanesha();
+  const mouse = createMouse();
   const momCat = createCat('mom');
   const childCat = createCat('child');
-  const shadows = [new THREE.Group(), new THREE.Group()];
-  addShadow(shadows[0], 0.55);
-  addShadow(shadows[1], 0.4);
-  scene.add(momCat.group, childCat.group, ...shadows);
+  const basket = createBasket();
+  const tossed = createModak(1.2);
+  const dropped = createModak(1.2);
+  const garlands = [createGarland(), createGarland()];
+  const shadows = [new THREE.Group(), new THREE.Group(), new THREE.Group(), new THREE.Group()];
+  shadows.forEach((s, i) => addShadow(s, [0.4, 0.55, 0.4, 0.28][i])); // mouse, mom, child, tossed modak
+  const marker = new THREE.Mesh(
+    new THREE.RingGeometry(0.55, 0.68, 32),
+    new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 }),
+  );
+  marker.rotation.x = -Math.PI / 2;
+  scene.add(ganesha.group, mouse.group, momCat.group, childCat.group, basket, tossed, dropped, marker, ...garlands, ...shadows);
 
   const overlay = $('#overlay');
-  const hud = $('#hud');
   const panel = $('#panel');
-  const hint = $('#hint');
+  const hud = $('#hud');
+  const talk = $('#talk');
+  const next = $<HTMLButtonElement>('#next');
+  const act = $<HTMLButtonElement>('#act');
   const banner = $('#banner');
-  const bubbles = { mom: $('#say-mom'), child: $('#say-child'), spot: $('#say-spot') };
-  const said = { mom: 0, child: 0 };
-  const spotOnScreen = new THREE.Vector3();
+  const bubbles: Record<Bubble, HTMLElement> = { mom: $('#say-mom'), child: $('#say-child'), mouse: $('#say-mouse') };
+  const said: Record<Bubble, number> = { mom: 0, child: 0, mouse: 0 };
+  const onScreen = new THREE.Vector3();
   const probe = new THREE.Vector3();
 
-  let match: Match = { mode: 'child', index: 0, wins: { child: 0, mom: 0 } };
-  let playing = false; // false while a menu is up: the computer plays both cats behind it
-  let round: Round;
-  let brains = { child: createBrain(), mom: createBrain() };
-  let countdown = 0;
-  let after = 0; // seconds since the round ended
+  let chapter = 0; // 0, 1 or 2
+  let game: Chapter;
+  let mode: 'title' | 'talk' | 'play' | 'won' = 'title';
+  let lines: Line[] = [];
+  let line = 0;
+  let afterTalk = () => {};
+  let lineShownAt = 0;
   let time = 0;
+  let wait = 0;
   let chatter = 2;
-  let shownResult = false;
+  let pressed = false; // the on-screen action button
   let sound = true;
 
-  const meowFor = (who: 'mom' | 'child') => sound && playing && meow(who === 'mom' ? 380 : 760);
-  const tone = (frequency: number, seconds?: number) => sound && playing && beep(frequency, seconds, 0.12);
+  const tone = (frequency: number, seconds = 0.1) => sound && beep(frequency, seconds, 0.12);
+  const voice = (pitch: number) => sound && meow(pitch);
 
-  function say(who: 'mom' | 'child', text: string) {
+  function say(who: Bubble, text: string) {
     bubbles[who].textContent = text;
     said[who] = 1.6;
   }
 
-  // Keeps the whole room on screen, whatever its shape.
+  // Keeps the whole courtyard, and Ganesha, on screen.
   function frame() {
-    const { halfX, halfZ } = round;
-    const tilt = THREE.MathUtils.degToRad(56);
-    const top = Math.max(0.35, 1 - 240 / innerHeight); // leave room for the score at the top
-    const bottom = -Math.max(0.6, 1 - 100 / innerHeight); // and for the help line at the bottom
+    const { halfX, halfZ } = game;
+    const tilt = THREE.MathUtils.degToRad(48);
+    const top = Math.max(0.35, 1 - 190 / innerHeight); // leave room for the chapter name
+    const bottom = -Math.max(0.55, 1 - 130 / innerHeight); // and for the help line and button
     let near = 4;
-    let far = 80;
-    for (let i = 0; i < 20; i++) {
+    let far = 90;
+    for (let i = 0; i < 22; i++) {
       const away = (near + far) / 2;
-      camera.position.set(0, Math.sin(tilt) * away, Math.cos(tilt) * away + 0.2);
-      camera.lookAt(0, 0, 0.2);
+      camera.position.set(0, Math.sin(tilt) * away, Math.cos(tilt) * away);
+      camera.lookAt(0, 0, 0);
       camera.updateMatrixWorld();
       let fits = true;
-      for (const x of [-halfX - 0.3, halfX + 0.3]) {
-        for (const [y, z] of [[0, halfZ + 0.3], [1.4, -halfZ - 0.3]]) {
-          probe.set(x, y, z).project(camera);
-          if (Math.abs(probe.x) > 0.98 || probe.y > top || probe.y < bottom) fits = false;
-        }
+      for (const [x, y, z] of [
+        [-halfX - 0.3, 0, halfZ + 0.3], [halfX + 0.3, 0, halfZ + 0.3],
+        [-halfX - 0.3, 1.8, -halfZ], [halfX + 0.3, 1.8, -halfZ], [0, 3.2, -halfZ + 0.9],
+      ]) {
+        probe.set(x, y, z).project(camera);
+        if (Math.abs(probe.x) > 0.98 || probe.y > top || probe.y < bottom) fits = false;
       }
       if (fits) far = away;
       else near = away;
@@ -109,46 +98,17 @@ export function createGame({ scene, camera }: Stage, resume?: Match) {
   }
   addEventListener('resize', frame);
 
-  function newRound() {
+  function load(index: number) {
+    chapter = index;
     const tall = innerHeight > innerWidth;
-    round = createRound(tall ? 4.4 : 7, tall ? 6.4 : 4.6);
-    const look = ROUNDS[match.index];
-    room.setUp(round, look.spot, look);
-    scene.background = new THREE.Color(look.back);
-    bubbles.spot.textContent = look.label;
-    brains = { child: createBrain(), mom: createBrain() };
-    after = 0;
-    shownResult = false;
-    said.mom = said.child = 0;
+    const [halfX, halfZ] = tall ? [4.4, 6.4] : [7, 4.6];
+    game = [createToss, createChase, createRescue][index](halfX, halfZ);
+    courtyard.setSize(halfX, halfZ);
+    ganesha.group.position.set(0, 0, -halfZ + 0.9);
+    courtyard.gate.visible = game.chapter === 3;
+    if (game.chapter === 3) courtyard.gate.position.set(game.gate.x, 0, game.gate.z);
+    said.mom = said.child = said.mouse = 0;
     frame();
-  }
-
-  function startRound() {
-    playing = true;
-    newRound();
-    setPlayers(match.mode === 'two' ? 2 : 1);
-    overlay.hidden = true;
-    hud.hidden = false;
-    (document.activeElement as HTMLElement | null)?.blur();
-    countdown = 2.6;
-    const look = ROUNDS[match.index];
-    $('#round').textContent = `Round ${match.index + 1}: ${look.name}`;
-    $('#score').textContent = `Child Cat ${match.wins.child}  ·  Mom Cat ${match.wins.mom}`;
-    banner.textContent = `${look.name}!`;
-    banner.hidden = false;
-    hint.textContent = {
-      child: 'You are Child Cat. Drag, WASD or arrows to move. Tap or Space to dash.',
-      mom: `You are Mom Cat. Drag, WASD or arrows to move. Tap or Space to pounce. Carry Child Cat ${look.job}.`,
-      two: 'Child Cat: left side, or WASD and Space. Mom Cat: right side, or arrows and Enter.',
-    }[match.mode];
-    say('mom', look.mom);
-    say('child', look.child);
-    meowFor('mom');
-  }
-
-  function startMatch(mode: Mode) {
-    match = { mode, index: 0, wins: { child: 0, mom: 0 } };
-    startRound();
   }
 
   function button(label: string, action: () => void) {
@@ -159,179 +119,280 @@ export function createGame({ scene, camera }: Stage, resume?: Match) {
     return element;
   }
 
-  function show(title: string, text: string, buttons: HTMLButtonElement[], focus = false) {
-    $('#title').textContent = title;
-    $('#text').textContent = text;
-    panel.replaceChildren(...buttons);
+  function title() {
+    mode = 'title';
+    load(0);
+    hud.hidden = true;
+    talk.hidden = true;
+    banner.hidden = true;
+    $('#title').textContent = TITLE;
+    $('#text').textContent = SUMMARY;
+    panel.replaceChildren(
+      button('Start the story', () => tell(0)),
+      ...CHAPTERS.slice(1).map((c, i) => button(`Chapter ${i + 2}: ${c.name}`, () => tell(i + 1))),
+    );
     overlay.hidden = false;
-    // Wait a moment, so a player who is still tapping Space does not skip the result.
-    if (focus) setTimeout(() => buttons[0].focus(), 900);
   }
 
-  function menu() {
-    playing = false;
-    match = { mode: 'child', index: 0, wins: { child: 0, mom: 0 } };
+  function show() {
+    const [who, text] = lines[line];
+    $('#who').textContent = who;
+    $('#line').textContent = text;
+    talk.dataset.who = who satisfies Speaker;
+    next.textContent = line === lines.length - 1 ? 'Go' : 'Next';
+    lineShownAt = time;
+    if (who === 'Mom Cat') voice(380);
+    else if (who === 'Child Cat') voice(760);
+    else if (who === 'Mooshika') tone(1300, 0.08);
+    else if (who === 'Ganesha') tone(440, 0.35);
+  }
+
+  function converse(script: Line[], then: () => void) {
+    mode = 'talk';
+    lines = script;
+    line = 0;
+    afterTalk = then;
+    overlay.hidden = true;
     hud.hidden = true;
     banner.hidden = true;
-    hint.textContent = '';
-    newRound();
-    countdown = 0;
-    show('Mom Cat and Child Cat', `They never agree about anything. Child Cat wins a round with ${KITTEN_NEEDS} or more things on the floor. Mom Cat wins with fewer.`, [
-      button('Play as Child Cat', () => startMatch('child')),
-      button('Play as Mom Cat', () => startMatch('mom')),
-      button('Two players', () => startMatch('two')),
-    ]);
+    talk.hidden = false;
+    show();
+    next.focus();
   }
 
-  function result() {
-    const winner = round.over === 'kitten' ? 'child' : 'mom';
-    match.wins[winner] += 1;
-    const champion = match.wins.child === 2 ? 'Child Cat' : match.wins.mom === 2 ? 'Mom Cat' : null;
-    const down = knockedCount(round);
-    const text = `${down} of ${ITEM_COUNT} things on the floor. Child Cat ${match.wins.child}, Mom Cat ${match.wins.mom}.`;
-    setPlayers(1);
-    hint.textContent = '';
-    if (champion) {
-      show(`${champion} wins the day!`, `${text} Tomorrow they will argue again.`, [
-        button('Play again', () => startMatch(match.mode)),
-        button('Menu', menu),
-      ], true);
-    } else {
-      match.index += 1;
-      show(`${winner === 'child' ? 'Child Cat' : 'Mom Cat'} wins the round`, text, [
-        button(`Next: ${ROUNDS[match.index].name}`, startRound),
-        button('Menu', menu),
-      ], true);
+  function tell(index: number) {
+    load(index);
+    converse(CHAPTERS[index].before, play);
+  }
+
+  function play() {
+    mode = 'play';
+    talk.hidden = true;
+    hud.hidden = false;
+    next.blur();
+    resetInput();
+    pressed = false;
+    const info = CHAPTERS[chapter];
+    $('#chapter').textContent = `Chapter ${chapter + 1}: ${info.name}`;
+    $('#help').textContent = info.help;
+    act.textContent = info.button;
+    banner.textContent = info.name;
+    banner.hidden = false;
+    wait = 1.2;
+  }
+
+  function finish() {
+    if (chapter < 2) {
+      tell(chapter + 1);
+      return;
     }
+    converse(ENDING, () => {
+      talk.hidden = true;
+      mode = 'title';
+      $('#title').textContent = 'The End';
+      $('#text').textContent = 'The child is safe, the modaks are shared, and the argument goes on.';
+      panel.replaceChildren(button('Play the story again', () => tell(0)), button('Menu', title));
+      overlay.hidden = false;
+    });
   }
 
+  next.addEventListener('click', () => {
+    if (time - lineShownAt < 0.35) return; // a player still tapping from the chase should not skip the words
+    line += 1;
+    if (line < lines.length) show();
+    else afterTalk();
+  });
+  $('#skip').addEventListener('click', () => afterTalk());
+  act.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    pressed = true;
+  });
+  act.addEventListener('click', (event) => {
+    if (event.detail === 0) pressed = true; // pressed from the keyboard
+  });
   const soundButton = $<HTMLButtonElement>('#sound');
   soundButton.addEventListener('click', () => {
     sound = !sound;
     soundButton.textContent = sound ? 'Sound on' : 'Sound off';
     soundButton.blur();
   });
-  $('#quit').addEventListener('click', menu);
+  $('#quit').addEventListener('click', title);
 
-  function react(events: GameEvent[]) {
+  function react(events: StoryEvent[]) {
     for (const event of events) {
-      const lines = LINES[event];
-      const often = event === 'knock' || event === 'tidy' ? 0.3 : 1;
-      if (lines && Math.random() < often) {
-        if (lines.mom && (said.mom < 0.6 || often === 1)) say('mom', pick(lines.mom));
-        if (lines.child && (said.child < 0.6 || often === 1)) say('child', pick(lines.child));
+      if (event === 'toss') tone(520, 0.2);
+      else if (event === 'eat') {
+        tone(880, 0.15);
+        say('mouse', pick(['Yum!', 'Sweet!', 'One more!']));
+      } else if (event === 'dash') tone(620, 0.06);
+      else if (event === 'caughtMom') {
+        voice(380);
+        say('mom', 'Unpaw me!');
+      } else if (event === 'caughtChild') {
+        voice(760);
+        say('child', 'No fair!');
+      } else if (event === 'freed') {
+        voice(760);
+        say('child', 'Mother!');
+        say('mom', 'Hold on. Run!');
+      } else if (event === 'drop') tone(330, 0.12);
+      else if (event === 'munch') say('mouse', pick(['Oh, modak!', 'Munch munch.']));
+      else if (event === 'squeak') {
+        tone(1400, 0.2);
+        say('mouse', 'Back you go!');
+        say('mom', 'Try again.');
+      } else if (event === 'done') {
+        tone(660, 0.4);
+        mode = 'won';
+        wait = 1.4;
+        banner.textContent = ['Well caught!', 'Both caught!', 'Rescued!'][chapter];
+        banner.hidden = false;
       }
-      if (event === 'knock') tone(170, 0.15);
-      else if (event === 'tidy') tone(880, 0.08);
-      else if (event === 'catch') meowFor('child');
-      else if (event === 'escape') meowFor('mom');
-      else if (event === 'putAway') tone(330, 0.4);
-      else if (event === 'wiggle') tone(520, 0.05);
-      else if (event === 'dash' || event === 'pounce') tone(620, 0.07);
     }
   }
 
-  function moves(dt: number): [Move, Move] {
-    const human = (player: number): Move => ({ ...input.move(player), action: input.action(player) });
-    const childHuman = playing && match.mode !== 'mom';
-    const momHuman = playing && match.mode !== 'child';
-    const child = childHuman ? human(0) : kittenBrain(brains.child, round, dt, 0.96);
-    const mom = momHuman ? human(match.mode === 'two' ? 1 : 0) : momBrain(brains.mom, round, dt, 0.95);
-    return [child, mom];
+  const squabble: Record<Bubble, string[]> = {
+    mom: ['Behave!', 'Come here!', 'This is your fault.'],
+    child: ['No!', 'It was you!', "I'm not sharing!"],
+    mouse: ['Squeak!', 'Stop that!'],
+  };
+
+  function place(who: { group: THREE.Group }, at: Point, face: { x: number; z: number }, dt: number, height = 0) {
+    who.group.position.set(at.x, height, at.z);
+    const target = Math.atan2(face.x, face.z);
+    const delta = Math.atan2(Math.sin(target - who.group.rotation.y), Math.cos(target - who.group.rotation.y));
+    who.group.rotation.y += delta * Math.min(1, dt * 14);
   }
 
-  function place(dt: number) {
-    const { kitten, mom, carrying, putAway, spot } = round;
-    const cross = distance(kitten, mom) < 3 || carrying;
-    const turn = (group: THREE.Group, x: number, z: number) => {
-      const target = Math.atan2(x, z);
-      const delta = Math.atan2(Math.sin(target - group.rotation.y), Math.cos(target - group.rotation.y));
-      group.rotation.y += delta * Math.min(1, dt * 14);
-    };
+  const look = (runner: Runner) => ({ x: runner.faceX, z: runner.faceZ });
 
-    momCat.group.position.set(mom.x, 0, mom.z);
-    turn(momCat.group, mom.faceX, mom.faceZ);
-    momCat.animate(dt, time, mom.moving, cross);
-    momCat.stars.visible = mom.stun > 0;
+  // Puts everyone where the chapter says they are.
+  function draw(dt: number) {
+    const playing = mode === 'play' || mode === 'won';
+    const toViewer = { x: 0, z: 1 };
+    const g = game;
+    const { halfZ } = g;
+    childCat.model.rotation.z = 0;
+    basket.visible = g.chapter === 3;
+    tossed.visible = shadows[3].visible = false;
+    dropped.visible = false;
+    for (const garland of garlands) garland.visible = false;
 
-    childCat.group.position.set(kitten.x, carrying ? 0.55 : putAway > 0 ? 0.2 : 0, kitten.z);
-    if (putAway > 0) turn(childCat.group, -spot.x, 1); // glare at Mom from the tub
-    else turn(childCat.group, kitten.faceX, kitten.faceZ);
-    childCat.animate(dt, time, kitten.moving || carrying, cross || putAway > 0);
-    childCat.model.rotation.z = carrying ? Math.sin(time * 28) * (0.12 + round.wiggles * 0.08) : 0;
-    childCat.stars.visible = false;
+    if (g.chapter === 1) {
+      place(mouse, g.mouse, playing ? look(g.mouse) : toViewer, dt);
+      momCat.group.visible = childCat.group.visible = false;
+      if (g.modak.active) {
+        // The modak flies from Ganesha's hand to where it lands.
+        const p = 1 - g.modak.flight / FLIGHT_SECONDS;
+        const fromZ = -halfZ + 1.6;
+        tossed.visible = shadows[3].visible = true;
+        tossed.position.set(0.53 + (g.modak.x - 0.53) * p, 1.24 * (1 - p) + Math.sin(Math.PI * p) * 2.4, fromZ + (g.modak.z - fromZ) * p);
+        tossed.rotation.y = time * 4;
+        shadows[3].position.set(g.modak.x, 0, g.modak.z);
+      }
+    } else if (g.chapter === 2) {
+      momCat.group.visible = childCat.group.visible = true;
+      place(mouse, g.mouse, playing ? look(g.mouse) : toViewer, dt);
+      [[momCat, g.mom, garlands[0]] as const, [childCat, g.child, garlands[1]] as const].forEach(([model, who, garland]) => {
+        const squaring = !playing;
+        place(model, who, squaring ? { x: who === g.mom ? 1 : -1, z: 0.4 } : who.caught ? toViewer : look(who), dt);
+        model.animate(dt, time, who.moving, true);
+        garland.visible = who.caught;
+        garland.position.set(who.x, 0, who.z);
+      });
+    } else {
+      momCat.group.visible = childCat.group.visible = true;
+      place(mouse, g.mouse, playing ? look(g.mouse) : toViewer, dt);
+      place(momCat, g.mom, playing ? look(g.mom) : { x: 1, z: 0.3 }, dt);
+      momCat.animate(dt, time, g.mom.moving, true);
+      if (g.carrying) {
+        const held = { x: g.mom.x + g.mom.faceX * 0.55, z: g.mom.z + g.mom.faceZ * 0.55 };
+        place(childCat, held, g.done ? toViewer : look(g.mom), dt, 0.5);
+        childCat.model.rotation.z = Math.sin(time * 14) * 0.08;
+        basket.position.set(g.basket.x + 1, 0.3, g.basket.z);
+        basket.rotation.z = 2.1;
+      } else {
+        place(childCat, g.basket, toViewer, dt);
+        basket.position.set(g.basket.x, g.lift * 0.9, g.basket.z);
+        basket.rotation.z = g.lift * Math.sin(time * 20) * 0.08;
+      }
+      childCat.animate(dt, time, g.carrying, true);
+      if (g.modak.active) {
+        dropped.visible = true;
+        dropped.position.set(g.modak.x, 0, g.modak.z);
+        dropped.scale.setScalar(1.2 * (1 - Math.min(0.8, g.modak.eating * 0.4)));
+      }
+    }
+    mouse.animate(dt, time, g.mouse.moving);
+    ganesha.animate(time, mode === 'won' || (mode === 'talk' && lines === ENDING));
 
-    shadows[0].position.set(mom.x, 0, mom.z);
-    shadows[1].position.set(kitten.x, 0, kitten.z);
-    shadows[1].visible = !carrying && putAway === 0;
+    const you = g.chapter === 3 ? g.mom : g.mouse;
+    marker.visible = mode === 'play';
+    marker.position.set(you.x, 0.045, you.z);
+    marker.scale.setScalar(1 + Math.sin(time * 5) * 0.05);
+    shadows[0].position.set(g.mouse.x, 0, g.mouse.z);
+    shadows[1].visible = shadows[2].visible = g.chapter !== 1;
+    shadows[1].position.set(momCat.group.position.x, 0, momCat.group.position.z);
+    shadows[2].position.set(childCat.group.position.x, 0, childCat.group.position.z);
   }
 
-  function pin(element: HTMLElement, x: number, y: number, z: number, visible: boolean) {
+  function pin(element: HTMLElement, at: Point, height: number, visible: boolean) {
     element.hidden = !visible;
     if (!visible) return;
-    spotOnScreen.set(x, y, z).project(camera);
+    onScreen.set(at.x, height, at.z).project(camera);
     const half = element.offsetWidth / 2 + 6;
-    element.style.left = `${Math.max(half, Math.min(innerWidth - half, ((spotOnScreen.x + 1) / 2) * innerWidth))}px`;
-    element.style.top = `${((1 - spotOnScreen.y) / 2) * innerHeight}px`;
+    element.style.left = `${Math.max(half, Math.min(innerWidth - half, ((onScreen.x + 1) / 2) * innerWidth))}px`;
+    element.style.top = `${((1 - onScreen.y) / 2) * innerHeight}px`;
   }
 
-  function showHud() {
-    const down = knockedCount(round);
-    $('#time').textContent = `0:${String(Math.ceil(round.time)).padStart(2, '0')}`;
-    $('#mess-fill').style.width = `${(down / ITEM_COUNT) * 100}%`;
-    $('#mess-text').textContent = `On the floor: ${down} of ${ITEM_COUNT}`;
-    $('#mess').classList.toggle('winning', down >= KITTEN_NEEDS);
+  function goal() {
+    const g = game;
+    if (g.chapter === 1) return `Modaks: ${g.eaten} of ${MODAKS_TO_CATCH}`;
+    if (g.chapter === 2) return `Cats caught: ${Number(g.mom.caught) + Number(g.child.caught)} of 2`;
+    const task = g.carrying ? 'Reach the gate!' : g.lift > 0 ? `Lifting ${Math.round(g.lift * 100)}%` : 'Lift the basket';
+    return `${task}  ·  Modaks left: ${g.spare}`;
   }
 
-  if (resume && resume.wins.child < 2 && resume.wins.mom < 2) {
-    match = resume;
-    startRound();
-  } else menu();
+  if (resume > 0 && resume < CHAPTERS.length) tell(resume);
+  else title();
 
   const update = function (dt: number) {
     time += dt;
     said.mom = Math.max(0, said.mom - dt);
     said.child = Math.max(0, said.child - dt);
+    said.mouse = Math.max(0, said.mouse - dt);
 
-    if (countdown > 0) {
-      countdown = Math.max(0, countdown - dt);
-      if (countdown < 0.8) banner.textContent = 'Go!';
-      if (countdown === 0) banner.hidden = true;
-    } else if (!round.over) {
-      const events: GameEvent[] = [];
-      const [child, mom] = moves(dt);
-      step(round, dt, child, mom, events);
-      react(events);
-      chatter -= dt;
-      if (chatter <= 0) {
-        chatter = 2.5 + Math.random() * 2;
-        const who = Math.random() < 0.5 ? 'mom' : 'child';
-        if (said[who] === 0) {
-          say(who, pick(CHATTER[who]));
-          meowFor(who);
+    if (mode === 'play') {
+      if (wait > 0) {
+        wait -= dt;
+        if (wait <= 0) banner.hidden = true;
+      } else {
+        const events: StoryEvent[] = [];
+        step(game, dt, { x: input.x, y: input.y, action: input.action || pressed }, events);
+        pressed = false;
+        react(events);
+        chatter -= dt;
+        if (chatter <= 0 && game.chapter !== 1) {
+          chatter = 2.2 + Math.random() * 2;
+          const who = pick(['mom', 'child', 'mouse']) as Bubble;
+          if (said[who] === 0) say(who, pick(squabble[who]));
         }
       }
-      if (playing && round.carrying && match.mode !== 'mom') {
-        bubbles.child.textContent = `Wiggle! Tap fast ${'●'.repeat(Math.ceil(round.wiggles))}${'○'.repeat(Math.max(0, WIGGLES_TO_ESCAPE - Math.ceil(round.wiggles)))}`;
-        said.child = Math.max(said.child, 0.2);
-      }
-    } else {
-      after += dt;
-      if (!playing && after > 1.5) newRound();
-      else if (playing && after > 1 && !shownResult) {
-        shownResult = true;
-        result();
-      }
+    } else if (mode === 'won') {
+      wait -= dt;
+      if (wait <= 0) finish();
     }
 
-    room.update(round.items, dt, time);
-    place(dt);
-    showHud();
-    const { kitten, mom, spot } = round;
-    pin(bubbles.mom, mom.x, 1.9, mom.z, playing && said.mom > 0 && overlay.hidden === true);
-    pin(bubbles.child, kitten.x, round.carrying ? 1.5 : 1.15, kitten.z, playing && said.child > 0 && overlay.hidden === true);
-    pin(bubbles.spot, spot.x, 0.1, spot.z + 1.2, playing && overlay.hidden === true);
+    draw(dt);
+    courtyard.update(time);
+    if (mode === 'play' || mode === 'won') $('#goal').textContent = goal();
+
+    const talking = mode === 'play' || mode === 'won';
+    pin(bubbles.mouse, game.mouse, 1.2, talking && said.mouse > 0);
+    pin(bubbles.mom, momCat.group.position, 1.9, talking && game.chapter !== 1 && said.mom > 0);
+    pin(bubbles.child, childCat.group.position, game.chapter === 3 && !game.carrying ? 1.5 : 1.3, talking && game.chapter !== 1 && said.child > 0);
   };
 
-  return { update, match: () => (playing ? match : undefined) };
+  // Used to carry the chapter over when the page is updated.
+  return { update, chapter: () => (mode === 'title' ? 0 : chapter) };
 }

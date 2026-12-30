@@ -1,21 +1,16 @@
-# Mom Cat and Child Cat
+# Mom Cat and Child Cat: The Modak Chase
 
-A small 3D game about two cats who are always in conflict.
+A small 3D story game about Lord Ganesha, Mooshika the rat, and two cats who never agree.
 
-- **Child Cat** knocks things over and dashes away.
-- **Mom Cat** tidies up, catches the child and carries them to the bath, dinner or bed.
-- A round lasts 45 seconds. Child Cat wins it with 5 or more of the 9 things on the floor. Otherwise Mom Cat wins.
-- A match is the best of three rounds: bath time, dinner time and bedtime.
+1. **The modak game:** Ganesha tosses modaks and you fetch them as Mooshika.
+2. **Two noisy visitors:** the quarrelling cats arrive, and Mooshika catches them both.
+3. **Mother to the rescue:** as Mom Cat, lift the basket off Child Cat and reach the gate. Drop modaks to keep Mooshika busy.
 
-Play against the computer as either cat, or two players on one screen.
+Then the modaks are shared, and the cats argue about them.
 
 ## Controls
 
-| | Move | Dash, pounce or wiggle free |
-| --- | --- | --- |
-| One player | Drag, WASD or arrows | Tap, Space or Enter |
-| Two players: Child Cat | Left half of the screen, or WASD | Tap left, or Space |
-| Two players: Mom Cat | Right half of the screen, or arrows | Tap right, or Enter |
+Move by dragging, or with WASD or the arrows. Tap, Space, Enter or the round button dashes, and in chapter 3 drops a modak.
 
 ## Run it
 
@@ -30,7 +25,7 @@ npm run dev
 
 ## Where things are
 
-- `src/rules.ts`: the rules and speeds. Change these to make either cat stronger.
-- `src/ai.ts`: the computer's cat.
-- `src/cats.ts`, `src/room.ts`: what you see.
-- `src/game.ts`: rounds, menus and what the cats say.
+- `src/script.ts`: the words of the story.
+- `src/story.ts`: what happens in each chapter, and the speeds.
+- `src/characters.ts`, `src/cats.ts`, `src/courtyard.ts`: what you see.
+- `src/game.ts`: chapters, talking, controls.
