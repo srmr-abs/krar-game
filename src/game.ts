@@ -1,4 +1,4 @@
-// The Modak Chase: a three chapter story with Lord Ganesha, Mooshika the rat, Mom Cat and Child Cat.
+// The Modak Chase: a four chapter story with Lord Ganesha, Mooshika the rat, Mom Cat and Child Cat.
 import * as THREE from 'three';
 import { createCat } from './cats';
 import { createBasket, createGanesha, createGarland, createModak, createMouse } from './characters';
@@ -8,15 +8,19 @@ import { beep, meow } from './engine/sound';
 import type { Stage } from './engine/stage';
 import { CHAPTERS, ENDING, SUMMARY, TITLE, type Line, type Speaker } from './script';
 import {
-  createChase, createRescue, createToss, step,
-  FLIGHT_SECONDS, MODAKS_TO_CATCH,
-  type Chapter, type Point, type Runner, type StoryEvent,
+  createChase, createRescue, createShare, createToss, give, judge, nextRound, pileCount, plateCount, step, takeBack,
+  FLIGHT_SECONDS, MODAKS_TO_CATCH, SHARING,
+  type Chapter, type Plate, type Point, type Runner, type StoryEvent,
 } from './story';
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)];
 
 type Bubble = 'mom' | 'child' | 'mouse';
+
+const PLATES: Plate[] = ['mom', 'child', 'mouse', 'ganesha'];
+const PLATE_NAMES: Record<Plate, string> = { mom: 'Mom Cat', child: 'Child Cat', mouse: 'Mooshika', ganesha: 'Ganesha' };
+const PLATE_COLOURS: Record<Plate, string> = { mom: '#8b8fa8', child: '#ff9f43', mouse: '#9a8478', ganesha: '#d62828' };
 
 export function createGame({ scene, camera }: Stage, resume = 0) {
   scene.background = new THREE.Color('#2b1d4a');
@@ -50,7 +54,25 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
   const onScreen = new THREE.Vector3();
   const probe = new THREE.Vector3();
 
-  let chapter = 0; // 0, 1 or 2
+  // Chapter 4: the big plate, one plate each, and the modaks that move between them.
+  const plateShape = new THREE.CylinderGeometry(1, 0.9, 0.1, 32);
+  const makePlate = (colour: string, size: number) => {
+    const mesh = new THREE.Mesh(plateShape, new THREE.MeshStandardMaterial({ color: colour, roughness: 0.6 }));
+    mesh.scale.set(size, 1, size);
+    scene.add(mesh);
+    return mesh;
+  };
+  const bigPlate = makePlate('#ffd166', 1);
+  const plates = Object.fromEntries(PLATES.map((p) => [p, makePlate(PLATE_COLOURS[p], 0.85)])) as Record<Plate, THREE.Mesh>;
+  const sweets = Array.from({ length: Math.max(...SHARING.map((s) => s.total)) }, () => {
+    const sweet = createModak(0.85);
+    scene.add(sweet);
+    return sweet;
+  });
+  const labels = Object.fromEntries(PLATES.map((p) => [p, $(`#count-${p}`)])) as Record<Plate, HTMLElement>;
+  const shareBar = $('#share');
+
+  let chapter = 0; // 0 to 3
   let game: Chapter;
   let mode: 'title' | 'talk' | 'play' | 'won' = 'title';
   let lines: Line[] = [];
@@ -76,7 +98,8 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
     const { halfX, halfZ } = game;
     const tilt = THREE.MathUtils.degToRad(48);
     const top = Math.max(0.35, 1 - 190 / innerHeight); // leave room for the chapter name
-    const bottom = -Math.max(0.55, 1 - 130 / innerHeight); // and for the help line and button
+    const foot = game.chapter === 4 ? 260 : 130; // and for the help line and buttons
+    const bottom = -Math.max(0.35, 1 - foot / innerHeight);
     let near = 4;
     let far = 90;
     for (let i = 0; i < 22; i++) {
@@ -102,7 +125,8 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
     chapter = index;
     const tall = innerHeight > innerWidth;
     const [halfX, halfZ] = tall ? [4.4, 6.4] : [7, 4.6];
-    game = [createToss, createChase, createRescue][index](halfX, halfZ);
+    game = [createToss, createChase, createRescue, createShare][index](halfX, halfZ);
+    courtyard.plate.visible = game.chapter !== 4;
     courtyard.setSize(halfX, halfZ);
     ganesha.group.position.set(0, 0, -halfZ + 0.9);
     courtyard.gate.visible = game.chapter === 3;
@@ -176,13 +200,16 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
     $('#chapter').textContent = `Chapter ${chapter + 1}: ${info.name}`;
     $('#help').textContent = info.help;
     act.textContent = info.button;
+    act.hidden = game.chapter === 4;
+    shareBar.hidden = game.chapter !== 4;
+    if (game.chapter === 4) startRound();
     banner.textContent = info.name;
     banner.hidden = false;
     wait = 1.2;
   }
 
   function finish() {
-    if (chapter < 2) {
+    if (chapter < CHAPTERS.length - 1) {
       tell(chapter + 1);
       return;
     }
@@ -195,6 +222,79 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
       overlay.hidden = false;
     });
   }
+
+  function startRound() {
+    if (game.chapter !== 4) return;
+    const { sharers } = SHARING[game.round];
+    for (const plate of PLATES) $(`#give-${plate}`).hidden = plate !== 'ganesha' && !sharers.includes(plate);
+    $('#check').textContent = 'Check';
+    $('#answer').textContent = '';
+  }
+
+  const sharing = () => (mode === 'play' && wait <= 0 && game.chapter === 4 ? game : null);
+
+  function handOut(plate: Plate) {
+    const g = sharing();
+    if (g && give(g, plate)) tone(500 + plateCount(g, plate) * 60, 0.08);
+  }
+
+  function undo() {
+    const g = sharing();
+    if (g && takeBack(g)) tone(300, 0.08);
+  }
+
+  function checkShares() {
+    const g = sharing();
+    if (!g) return;
+    if (g.solved) {
+      if (nextRound(g)) startRound();
+      else {
+        mode = 'won';
+        wait = 1.4;
+        banner.textContent = 'All shared!';
+        banner.hidden = false;
+      }
+      return;
+    }
+    const { total, sharers } = SHARING[g.round];
+    const verdict = judge(g);
+    const answer = $('#answer');
+    if (verdict === 'right') {
+      const each = Math.floor(total / sharers.length);
+      const over = total % sharers.length;
+      answer.textContent = `Fair! ${total} ÷ ${sharers.length} = ${each} each` + (over ? `, ${over} left for Ganesha.` : '.');
+      $('#check').textContent = g.round === SHARING.length - 1 ? 'Finish' : 'Next round';
+      tone(660, 0.4);
+      say('mom', 'Fine. It is fair.');
+      say('child', 'For once!');
+    } else if (verdict === 'pile') {
+      answer.textContent = 'Some modaks are still on the big plate.';
+      say('child', 'Hurry up!');
+    } else if (verdict === 'unequal') {
+      answer.textContent = 'The plates are not equal yet.';
+      const least = sharers.reduce((a, b) => (plateCount(g, b) < plateCount(g, a) ? b : a));
+      say(least, 'Not fair!');
+      voice(least === 'child' ? 760 : 380);
+    } else {
+      answer.textContent = 'Everyone can still have one more.';
+      say('mouse', 'Squeak! Too many for Ganesha.');
+    }
+  }
+
+  for (const plate of PLATES) $(`#give-${plate}`).addEventListener('click', () => handOut(plate));
+  $('#back').addEventListener('click', undo);
+  $('#check').addEventListener('click', checkShares);
+  // After a mouse or touch press, let go of the button so Enter means "check" again.
+  shareBar.addEventListener('click', (event) => {
+    if (event.detail > 0) (event.target as HTMLElement).blur();
+  });
+  addEventListener('keydown', (event) => {
+    if (event.repeat || !sharing()) return;
+    const plate = { Digit1: 'mom', Digit2: 'child', Digit3: 'mouse', Digit4: 'ganesha' }[event.code] as Plate | undefined;
+    if (plate) handOut(plate);
+    else if (event.code === 'Backspace') undo();
+    else if (event.code === 'Enter' && !(event.target instanceof HTMLButtonElement)) checkShares();
+  });
 
   next.addEventListener('click', () => {
     if (time - lineShownAt < 0.35) return; // a player still tapping from the chase should not skip the words
@@ -245,7 +345,7 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
         tone(660, 0.4);
         mode = 'won';
         wait = 1.4;
-        banner.textContent = ['Well caught!', 'Both caught!', 'Rescued!'][chapter];
+        banner.textContent = ['Well caught!', 'Both caught!', 'Rescued!', 'All shared!'][chapter];
         banner.hidden = false;
       }
     }
@@ -277,6 +377,9 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
     tossed.visible = shadows[3].visible = false;
     dropped.visible = false;
     for (const garland of garlands) garland.visible = false;
+    bigPlate.visible = g.chapter === 4;
+    for (const plate of PLATES) plates[plate].visible = false;
+    for (const sweet of sweets) if (g.chapter !== 4) sweet.visible = false;
 
     if (g.chapter === 1) {
       place(mouse, g.mouse, playing ? look(g.mouse) : toViewer, dt);
@@ -300,6 +403,8 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
         garland.visible = who.caught;
         garland.position.set(who.x, 0, who.z);
       });
+    } else if (g.chapter === 4) {
+      drawSharing(g, dt);
     } else {
       momCat.group.visible = childCat.group.visible = true;
       place(mouse, g.mouse, playing ? look(g.mouse) : toViewer, dt);
@@ -323,17 +428,75 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
         dropped.scale.setScalar(1.2 * (1 - Math.min(0.8, g.modak.eating * 0.4)));
       }
     }
-    mouse.animate(dt, time, g.mouse.moving);
+    mouse.animate(dt, time, g.chapter !== 4 && g.mouse.moving);
     ganesha.animate(time, mode === 'won' || (mode === 'talk' && lines === ENDING));
 
-    const you = g.chapter === 3 ? g.mom : g.mouse;
-    marker.visible = mode === 'play';
-    marker.position.set(you.x, 0.045, you.z);
-    marker.scale.setScalar(1 + Math.sin(time * 5) * 0.05);
-    shadows[0].position.set(g.mouse.x, 0, g.mouse.z);
+    marker.visible = mode === 'play' && g.chapter !== 4;
+    if (g.chapter !== 4) {
+      const you = g.chapter === 3 ? g.mom : g.mouse;
+      marker.position.set(you.x, 0.045, you.z);
+      marker.scale.setScalar(1 + Math.sin(time * 5) * 0.05);
+    }
+    shadows[0].position.set(mouse.group.position.x, 0, mouse.group.position.z);
     shadows[1].visible = shadows[2].visible = g.chapter !== 1;
     shadows[1].position.set(momCat.group.position.x, 0, momCat.group.position.z);
     shadows[2].position.set(childCat.group.position.x, 0, childCat.group.position.z);
+  }
+
+  // Where each plate sits. Ganesha's is in front of the throne.
+  function platePlace(plate: Plate): Point {
+    const { halfX, halfZ } = game;
+    const side = Math.min(3.5, halfX - 1.5);
+    if (plate === 'ganesha') return { x: 0, z: -halfZ + 2.6 };
+    if (plate === 'mom') return { x: -side, z: halfZ * 0.25 };
+    if (plate === 'child') return { x: side, z: halfZ * 0.25 };
+    return { x: 0, z: halfZ * 0.6 };
+  }
+
+  const big = (): Point => ({ x: 0, z: game.halfZ * 0.04 });
+
+  // The n-th modak on a plate: one in the middle, six around it, then a second layer.
+  function onPlate(at: Point, n: number) {
+    const layer = Math.floor(n / 7);
+    const spot = n % 7;
+    const angle = (spot / 6) * Math.PI * 2;
+    const r = spot === 0 ? 0 : 0.5;
+    return [at.x + Math.cos(angle) * r, 0.1 + layer * 0.32, at.z + Math.sin(angle) * r] as const;
+  }
+
+  function drawSharing(g: Extract<Chapter, { chapter: 4 }>, dt: number) {
+    const { total, sharers } = SHARING[g.round];
+    const middle = big();
+    bigPlate.position.set(middle.x, 0.05, middle.z);
+    for (const plate of PLATES) {
+      const at = platePlace(plate);
+      plates[plate].visible = plate === 'ganesha' || sharers.includes(plate);
+      plates[plate].position.set(at.x, 0.05, at.z);
+    }
+    momCat.group.visible = childCat.group.visible = true;
+    const behind = (plate: Plate) => ({ x: platePlace(plate).x, z: platePlace(plate).z - 1.35 });
+    place(momCat, behind('mom'), { x: 0.3, z: 1 }, dt);
+    place(childCat, behind('child'), { x: -0.3, z: 1 }, dt);
+    const third = platePlace('mouse');
+    place(mouse, sharers.includes('mouse') ? { x: third.x - 1.3, z: third.z } : { x: -1.8, z: middle.z - 1 }, { x: 0.5, z: 1 }, dt);
+    momCat.animate(dt, time, false, !g.solved);
+    childCat.animate(dt, time, false, !g.solved);
+
+    // Modaks glide from plate to plate, hopping as they go.
+    const count: Record<string, number> = {};
+    let onPile = 0;
+    sweets.forEach((sweet, i) => {
+      sweet.visible = i < total;
+      if (i >= total) return;
+      const plate = g.given[i];
+      const [x, y, z] = plate
+        ? onPlate(platePlace(plate), (count[plate] = (count[plate] ?? -1) + 1))
+        : onPlate(middle, onPile++);
+      const ease = Math.min(1, dt * 9);
+      const nx = sweet.position.x + (x - sweet.position.x) * ease;
+      const nz = sweet.position.z + (z - sweet.position.z) * ease;
+      sweet.position.set(nx, y + Math.min(1.2, Math.hypot(x - nx, z - nz) * 0.45), nz);
+    });
   }
 
   function pin(element: HTMLElement, at: Point, height: number, visible: boolean) {
@@ -347,6 +510,11 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
 
   function goal() {
     const g = game;
+    if (g.chapter === 4) {
+      const { total, sharers } = SHARING[g.round];
+      const who = sharers.length === 2 ? 'the two cats' : 'the two cats and Mooshika';
+      return `Round ${g.round + 1} of ${SHARING.length}: share ${total} modaks between ${who}`;
+    }
     if (g.chapter === 1) return `Modaks: ${g.eaten} of ${MODAKS_TO_CATCH}`;
     if (g.chapter === 2) return `Cats caught: ${Number(g.mom.caught) + Number(g.child.caught)} of 2`;
     const task = g.carrying ? 'Reach the gate!' : g.lift > 0 ? `Lifting ${Math.round(g.lift * 100)}%` : 'Lift the basket';
@@ -372,7 +540,7 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
         pressed = false;
         react(events);
         chatter -= dt;
-        if (chatter <= 0 && game.chapter !== 1) {
+        if (chatter <= 0 && game.chapter !== 1 && !(game.chapter === 4 && game.solved)) {
           chatter = 2.2 + Math.random() * 2;
           const who = pick(['mom', 'child', 'mouse']) as Bubble;
           if (said[who] === 0) say(who, pick(squabble[who]));
@@ -388,7 +556,18 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
     if (mode === 'play' || mode === 'won') $('#goal').textContent = goal();
 
     const talking = mode === 'play' || mode === 'won';
-    pin(bubbles.mouse, game.mouse, 1.2, talking && said.mouse > 0);
+    pin(bubbles.mouse, mouse.group.position, 1.2, talking && said.mouse > 0);
+    for (const plate of PLATES) {
+      const shown = talking && game.chapter === 4 && plates[plate].visible;
+      if (shown && game.chapter === 4) labels[plate].textContent = `${PLATE_NAMES[plate]}: ${plateCount(game, plate)}`;
+      const at = platePlace(plate);
+      pin(labels[plate], { x: at.x, z: at.z + 0.95 }, 0.1, shown);
+    }
+    if (talking && game.chapter === 4) {
+      const left = pileCount(game);
+      $('#back').toggleAttribute('disabled', game.given.length === 0 || game.solved);
+      for (const plate of PLATES) $(`#give-${plate}`).toggleAttribute('disabled', left === 0 || game.solved);
+    }
     pin(bubbles.mom, momCat.group.position, 1.9, talking && game.chapter !== 1 && said.mom > 0);
     pin(bubbles.child, childCat.group.position, game.chapter === 3 && !game.carrying ? 1.5 : 1.3, talking && game.chapter !== 1 && said.child > 0);
   };

@@ -2,6 +2,7 @@
 //   1. The modak game: Mooshika fetches the modaks Ganesha tosses.
 //   2. Two noisy visitors: Mooshika catches the quarrelling cats.
 //   3. Mother to the rescue: Mom Cat frees Child Cat and gets to the gate.
+//   4. Modak sharing: give everyone the same number, and leftovers to Ganesha.
 
 export type Point = { x: number; z: number };
 export type Move = { x: number; y: number; action: boolean }; // y is "up the screen"
@@ -55,7 +56,72 @@ export type Rescue = Base & {
   caughtTimes: number;
 };
 
-export type Chapter = Toss | Chase | Rescue;
+export type Sharer = 'mom' | 'child' | 'mouse';
+export type Plate = Sharer | 'ganesha';
+
+/** Each round: how many modaks, and who shares them. */
+export const SHARING: { total: number; sharers: Sharer[] }[] = [
+  { total: 6, sharers: ['mom', 'child'] },
+  { total: 10, sharers: ['mom', 'child'] },
+  { total: 9, sharers: ['mom', 'child'] },
+  { total: 12, sharers: ['mom', 'child', 'mouse'] },
+  { total: 14, sharers: ['mom', 'child', 'mouse'] },
+];
+
+export type Share = Base & {
+  chapter: 4;
+  round: number;
+  given: Plate[]; // who got each modak so far, in order
+  solved: boolean; // this round is right and waiting for the next one
+};
+
+export type Verdict = 'right' | 'pile' | 'unequal' | 'more';
+
+export type Chapter = Toss | Chase | Rescue | Share;
+
+export const createShare = (halfX: number, halfZ: number): Share => ({
+  chapter: 4, halfX, halfZ, time: 0, done: false, round: 0, given: [], solved: false,
+});
+
+export const plateCount = (game: Share, plate: Plate) => game.given.filter((p) => p === plate).length;
+export const pileCount = (game: Share) => SHARING[game.round].total - game.given.length;
+
+export function give(game: Share, plate: Plate) {
+  const { sharers } = SHARING[game.round];
+  if (game.solved || game.done || pileCount(game) === 0) return false;
+  if (plate !== 'ganesha' && !sharers.includes(plate)) return false;
+  game.given.push(plate);
+  return true;
+}
+
+export function takeBack(game: Share) {
+  if (game.solved || game.done) return false;
+  return game.given.pop() !== undefined;
+}
+
+/** Is it fair? The big plate must be empty, everyone equal, and Ganesha gets only what cannot be split. */
+export function judge(game: Share): Verdict {
+  const { total, sharers } = SHARING[game.round];
+  if (pileCount(game) > 0) return 'pile';
+  const counts = sharers.map((who) => plateCount(game, who));
+  if (counts.some((count) => count !== counts[0])) return 'unequal';
+  if (counts[0] !== Math.floor(total / sharers.length)) return 'more';
+  game.solved = true;
+  return 'right';
+}
+
+/** Moves on after a right answer. Returns false when that was the last round. */
+export function nextRound(game: Share) {
+  if (!game.solved) return true;
+  if (game.round === SHARING.length - 1) {
+    game.done = true;
+    return false;
+  }
+  game.round += 1;
+  game.given = [];
+  game.solved = false;
+  return true;
+}
 
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -300,5 +366,6 @@ export function step(game: Chapter, dt: number, move: Move, events: StoryEvent[]
   game.time += dt;
   if (game.chapter === 1) stepToss(game, dt, move, events);
   else if (game.chapter === 2) stepChase(game, dt, move, events, random);
-  else stepRescue(game, dt, move, events);
+  else if (game.chapter === 3) stepRescue(game, dt, move, events);
+  // Chapter 4 moves only when a modak is given: see give() and judge().
 }

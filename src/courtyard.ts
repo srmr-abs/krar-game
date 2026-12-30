@@ -116,6 +116,7 @@ export function createCourtyard(scene: THREE.Scene) {
 
   return {
     gate,
+    plate,
     /** Fits the courtyard to the size of the chapter. */
     setSize(halfX: number, halfZ: number) {
       floor.scale.set(halfX * 2 + 0.4, 0.2, halfZ * 2 + 0.4);

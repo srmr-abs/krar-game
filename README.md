@@ -5,12 +5,13 @@ A small 3D story game about Lord Ganesha, Mooshika the rat, and two cats who nev
 1. **The modak game:** Ganesha tosses modaks and you fetch them as Mooshika.
 2. **Two noisy visitors:** the quarrelling cats arrive, and Mooshika catches them both.
 3. **Mother to the rescue:** as Mom Cat, lift the basket off Child Cat and reach the gate. Drop modaks to keep Mooshika busy.
+4. **Modak sharing:** five rounds of fair shares. Give every plate the same number, and any that cannot be split to Ganesha.
 
-Then the modaks are shared, and the cats argue about them.
+The cats argue about their shares anyway.
 
 ## Controls
 
-Move by dragging, or with WASD or the arrows. Tap, Space, Enter or the round button dashes, and in chapter 3 drops a modak.
+Move by dragging, or with WASD or the arrows. Tap, Space, Enter or the round button dashes, and in chapter 3 drops a modak. Chapter 4 uses the buttons, or keys 1 to 4, Backspace and Enter.
 
 ## Run it
 

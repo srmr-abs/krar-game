@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Mom Cat and Child Cat</title>
-    <meta name="claude:search" content="A small 3D story game with Lord Ganesha, Mooshika the rat, modaks and two quarrelsome cats. Fetch modaks as Mooshika, catch the two cats, then rescue the child cat as the mother cat. For keyboard or touch." />
+    <meta name="claude:search" content="A small 3D story game with Lord Ganesha, Mooshika the rat, modaks and two quarrelsome cats. Fetch modaks as Mooshika, catch the two cats, rescue the child cat as the mother cat, then share the modaks fairly in a counting puzzle. For keyboard or touch." />
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -19,6 +19,17 @@
         </div>
       </div>
       <div id="foot">
+        <div id="share" hidden>
+          <p id="answer" aria-live="polite"></p>
+          <div id="share-buttons">
+            <button type="button" id="give-mom">+1 Mom Cat</button>
+            <button type="button" id="give-child">+1 Child Cat</button>
+            <button type="button" id="give-mouse">+1 Mooshika</button>
+            <button type="button" id="give-ganesha">+1 Ganesha</button>
+            <button type="button" id="back">Take back</button>
+            <button type="button" id="check">Check</button>
+          </div>
+        </div>
         <p id="help"></p>
         <button type="button" id="act">Dash</button>
       </div>
@@ -27,6 +38,10 @@
     <p class="say" id="say-mom" hidden></p>
     <p class="say" id="say-child" hidden></p>
     <p class="say" id="say-mouse" hidden></p>
+    <p class="say count" id="count-mom" hidden></p>
+    <p class="say count" id="count-child" hidden></p>
+    <p class="say count" id="count-mouse" hidden></p>
+    <p class="say count" id="count-ganesha" hidden></p>
     <p id="banner" hidden></p>
 
     <div id="talk" hidden>

@@ -39,13 +39,25 @@ export const CHAPTERS: { name: string; button: string; help: string; before: Lin
       ['Mom Cat', 'That rat cannot walk past a modak. I will drop one and slip by.'],
     ],
   },
+  {
+    name: 'Modak sharing',
+    button: '',
+    help: 'Give each plate the same number. Put any that cannot be split on Ganesha\'s plate, then check.',
+    before: [
+      ['Child Cat', 'You came for me!'],
+      ['Mom Cat', 'Of course I came. You are still in trouble.'],
+      ['Ganesha', 'Enough chasing for one day. There is a modak for everyone.'],
+      ['Child Cat', 'The big plate is mine!'],
+      ['Mom Cat', 'No, it is mine!'],
+      ['Ganesha', 'Then nobody eats until the modaks are shared fairly. Will you help me count?'],
+    ],
+  },
 ];
 
 export const ENDING: Line[] = [
-  ['Child Cat', 'You came for me!'],
-  ['Mom Cat', 'Of course I came. You are still in trouble.'],
-  ['Ganesha', 'Enough chasing for one day. There is a modak for everyone.'],
-  ['Child Cat', 'The big one is mine!'],
-  ['Mom Cat', 'No, it is mine!'],
+  ['Narrator', 'Every plate was fair, and Ganesha had his share too.'],
+  ['Child Cat', 'Mine look bigger.'],
+  ['Mom Cat', 'They are exactly the same.'],
+  ['Child Cat', 'Then I will eat mine faster!'],
   ['Narrator', 'Ganesha laughed until his belly shook. And the two cats? They argued until sunset.'],
 ];

@@ -66,8 +66,61 @@ body {
   position: absolute;
   inset: auto 10px 10px;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px;
+}
+
+#share {
+  flex-basis: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+#answer {
+  margin: 0;
+  min-height: 1.4em;
+  font-weight: 800;
+  text-align: center;
+}
+
+#share-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+#share-buttons button {
+  touch-action: manipulation;
+  min-height: 44px;
+  padding: 6px 12px;
+  font: inherit;
+  font-weight: 800;
+  font-size: 14px;
+  color: #fff;
+  background: #6c6f93;
+  border: 2px solid #fff;
+  border-radius: 16px;
+  cursor: pointer;
+}
+
+#share-buttons #check {
+  background: #f4772e;
+}
+
+#share-buttons button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.say.count {
+  transform: translate(-50%, 0);
+  background: #000a;
+  color: #fff;
+  font-size: 12px;
 }
 
 #help {
