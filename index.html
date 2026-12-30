@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mom Cat and Child Cat</title>
+    <meta name="claude:search" content="A small 3D cat game where Mom Cat and Child Cat never agree. Child Cat knocks things over and dodges, while Mom Cat tidies up and carries the child to the bath, dinner or bed. Play against the computer or with two players." />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+
+    <div id="hud" hidden>
+      <p id="top"><span id="round"></span><span id="time"></span></p>
+      <div id="mess"><div id="mess-fill"></div><p id="mess-text"></p></div>
+      <p id="score"></p>
+      <div id="tools">
+        <button type="button" id="sound">Sound on</button>
+        <button type="button" id="quit">Menu</button>
+      </div>
+    </div>
+
+    <p class="say" id="say-mom" hidden></p>
+    <p class="say" id="say-child" hidden></p>
+    <p class="say" id="say-spot" hidden></p>
+    <p id="banner" hidden></p>
+    <p id="hint"></p>
+
+    <div id="overlay">
+      <div id="card">
+        <h1 id="title">Mom Cat and Child Cat</h1>
+        <p id="text">Loading the cats...</p>
+        <div id="panel"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

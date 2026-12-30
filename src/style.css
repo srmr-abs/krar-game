@@ -1,0 +1,210 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #3b2f4a;
+  color: #fff;
+  font: 16px/1.4 ui-rounded, 'Nunito', system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#game {
+  display: block;
+  touch-action: none; /* dragging plays the game instead of scrolling the page */
+}
+
+#hint {
+  position: fixed;
+  inset: auto 12px 10px;
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  text-shadow: 0 1px 3px #000;
+  pointer-events: none;
+}
+
+#hud {
+  position: fixed;
+  inset: 8px 8px auto;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-shadow: 0 1px 3px #000;
+  pointer-events: none;
+}
+
+#hud p {
+  margin: 0;
+}
+
+#top {
+  display: flex;
+  gap: 14px;
+  font-weight: 700;
+  font-size: 18px;
+}
+
+#score {
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+#mess {
+  position: relative;
+  width: min(320px, 90vw);
+  height: 24px;
+  border-radius: 12px;
+  background: #00000066;
+  overflow: hidden;
+}
+
+#mess-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #4d8df6;
+  transition: width 0.15s;
+}
+
+#mess.winning #mess-fill {
+  background: #f4772e;
+}
+
+/* The line Child Cat has to reach: 5 of 9 things. */
+#mess::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 calc(100% * 5 / 9 - 1px);
+  width: 2px;
+  background: #fff;
+}
+
+#mess-text {
+  position: relative;
+  text-align: center;
+  font-size: 13px;
+  line-height: 24px;
+  font-weight: 700;
+}
+
+#tools {
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+#tools button {
+  font: inherit;
+  font-size: 12px;
+  color: #fff;
+  background: #00000055;
+  border: 0;
+  border-radius: 10px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.say {
+  position: fixed;
+  transform: translate(-50%, -100%);
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 14px;
+  background: #fff;
+  color: #2b2135;
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+#say-child {
+  background: #ffe3c4;
+}
+
+#say-spot {
+  transform: translate(-50%, 0);
+  background: #00000080;
+  color: #fff;
+  font-size: 12px;
+}
+
+#banner {
+  position: fixed;
+  inset: 38% 0 auto;
+  margin: 0;
+  text-align: center;
+  font-size: clamp(34px, 9vw, 72px);
+  font-weight: 900;
+  text-shadow: 0 4px 0 #2b2135, 0 0 18px #000;
+  pointer-events: none;
+}
+
+#overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow: auto;
+  background: #1b14288c;
+}
+
+#card {
+  width: min(380px, 100%);
+  padding: 20px;
+  border-radius: 22px;
+  background: #fff8ef;
+  color: #2b2135;
+  text-align: center;
+  box-shadow: 0 12px 40px #0006;
+}
+
+#card h1 {
+  margin: 0 0 8px;
+  font-size: 26px;
+  line-height: 1.15;
+}
+
+#card p {
+  margin: 0 0 14px;
+}
+
+#panel {
+  display: grid;
+  gap: 8px;
+}
+
+#panel button {
+  font: inherit;
+  font-weight: 800;
+  padding: 12px;
+  border: 0;
+  border-radius: 14px;
+  background: #f4772e;
+  color: #fff;
+  cursor: pointer;
+}
+
+#panel button:nth-child(2) {
+  background: #6c6f93;
+}
+
+#panel button:nth-child(3) {
+  background: #2a9d8f;
+}
+
+#panel button:focus-visible,
+#tools button:focus-visible {
+  outline: 3px solid #2b2135;
+  outline-offset: 2px;
+}
