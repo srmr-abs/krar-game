@@ -30,33 +30,9 @@ body {
   text-shadow: 0 1px 3px #000;
 }
 
-#head {
-  position: absolute;
-  inset: 8px 8px auto;
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  text-align: center;
-}
-
-#head p {
-  margin: 0;
-}
-
-#chapter {
-  font-weight: 800;
-  font-size: 17px;
-}
-
-#goal {
-  padding: 2px 12px;
-  border-radius: 12px;
-  background: #0007;
-  font-weight: 700;
-  font-size: 14px;
-}
-
 #tools {
+  position: absolute;
+  inset: 8px 8px auto auto;
   display: flex;
   gap: 8px;
   pointer-events: auto;
@@ -67,6 +43,7 @@ body {
   inset: auto 10px 10px;
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: flex-end;
   gap: 10px;
 }
@@ -78,13 +55,6 @@ body {
   gap: 6px;
 }
 
-#answer {
-  margin: 0;
-  min-height: 1.4em;
-  font-weight: 800;
-  text-align: center;
-}
-
 #share-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -94,16 +64,20 @@ body {
 }
 
 /* On a phone: three buttons to a row, so they leave more room for the plates. */
-@media (max-width: 700px) {
+@media (max-width: 900px) {
   #share-buttons {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    width: 100%;
+    width: min(100%, 480px);
   }
 
   #share-buttons button {
     padding: 4px 6px;
     font-size: 13px;
+  }
+
+  #share-buttons #check {
+    grid-column: 1 / -1;
   }
 }
 
@@ -125,23 +99,17 @@ body {
   background: #f4772e;
 }
 
+#share-buttons #check[data-look='right'] {
+  background: #1d8a4a;
+}
+
+#share-buttons #check[data-look='wrong'] {
+  background: #c62828;
+}
+
 #share-buttons button:disabled {
   opacity: 0.45;
   cursor: default;
-}
-
-.say.count {
-  transform: translate(-50%, 0);
-  background: #000a;
-  color: #fff;
-  font-size: 12px;
-}
-
-#help {
-  flex: 1;
-  margin: 0;
-  font-size: 13px;
-  text-align: center;
 }
 
 #tools button,
@@ -173,14 +141,11 @@ body {
 
 #talk {
   position: fixed;
-  inset: auto 10px 10px;
-  max-width: 560px;
+  inset: 8px 10px auto;
+  max-width: 640px;
   margin: 0 auto;
-  padding: 14px 16px;
-  border-radius: 20px;
-  background: #fff8ef;
-  color: #2b2135;
-  box-shadow: 0 10px 34px #0007;
+  text-align: center;
+  text-shadow: 0 2px 4px #000, 0 0 10px #000;
 }
 
 #talk p {
@@ -189,32 +154,27 @@ body {
 
 #who {
   font-weight: 900;
-  color: #b5523b;
+  color: #ffd166;
 }
 
 #talk[data-who='Child Cat'] #who {
-  color: #c2620d;
+  color: #ff9f43;
 }
 
 #talk[data-who='Mom Cat'] #who {
-  color: #4f5378;
+  color: #c3c7f0;
 }
 
 #line {
   font-size: 17px;
-  min-height: 3em;
+  min-height: 4.2em; /* room for three lines, so the view does not jump from line to line */
 }
 
 #talk-buttons {
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
+  gap: 14px;
   align-items: center;
-  margin-top: 8px;
-}
-
-#talk #skip {
-  color: #6b5b73;
-  background: #0000000f;
 }
 
 #next {
@@ -224,41 +184,8 @@ body {
   background: #f4772e;
   border: 0;
   border-radius: 14px;
-  padding: 10px 26px;
+  padding: 7px 24px;
   cursor: pointer;
-}
-
-.say {
-  position: fixed;
-  transform: translate(-50%, -100%);
-  margin: 0;
-  padding: 4px 10px;
-  border-radius: 14px;
-  background: #fff;
-  color: #2b2135;
-  font-weight: 700;
-  font-size: 14px;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-#say-child {
-  background: #ffe3c4;
-}
-
-#say-mouse {
-  background: #f1e5de;
-}
-
-#banner {
-  position: fixed;
-  inset: 36% 12px auto;
-  margin: 0;
-  text-align: center;
-  font-size: clamp(30px, 7vw, 60px);
-  font-weight: 900;
-  text-shadow: 0 4px 0 #2b2135, 0 0 18px #000;
-  pointer-events: none;
 }
 
 #overlay {
