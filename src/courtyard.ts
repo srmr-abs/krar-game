@@ -58,12 +58,13 @@ function tiles() {
 export function createCourtyard(scene: THREE.Scene) {
   const stone = new THREE.MeshStandardMaterial({ map: tiles(), color: '#e8b98a', roughness: 0.95 });
   const clay = paint('#b5523b');
+  const backdrop = paint('#12708f');
   const trim = paint('#ffd166');
   const marigold = [paint('#ff9f1c'), paint('#ffd60a')];
   const leaf = paint('#2d6a4f');
 
   const floor = part(scene, box, stone, [0, -0.1, 0], [1, 0.2, 1]);
-  const wall = part(scene, box, clay, [0, 0.8, 0], [1, 1.6, 0.25]);
+  const wall = part(scene, box, backdrop, [0, 0.8, 0], [1, 1.6, 0.25]);
   const ledge = part(scene, box, trim, [0, 1.63, 0], [1, 0.1, 0.35]);
   const pillars = [-1, 1].map(() => {
     const pillar = new THREE.Group();
@@ -97,9 +98,9 @@ export function createCourtyard(scene: THREE.Scene) {
   });
 
   const plate = new THREE.Group();
-  part(plate, tube, trim, [0, 0.05, 0], [0.5, 0.08, 0.5]);
-  for (const [x, y, z] of [[-0.22, 0.09, 0.05], [0.22, 0.09, 0.05], [0, 0.09, -0.22], [0, 0.09, 0.24], [0, 0.34, 0]]) {
-    const modak = createModak(0.85);
+  part(plate, tube, trim, [0, 0.05, 0], [0.75, 0.08, 0.75]);
+  for (const [x, y, z] of [[-0.34, 0.09, 0.08], [0.34, 0.09, 0.08], [0, 0.09, -0.32], [0, 0.09, 0.4], [0, 0.55, 0]]) {
+    const modak = createModak(1.2);
     modak.position.set(x, y, z);
     plate.add(modak);
   }
@@ -129,7 +130,7 @@ export function createCourtyard(scene: THREE.Scene) {
       });
       leaves.forEach((hanging, i) => hanging.position.set((i / 8 - 0.5) * 2 * (halfX - 0.6), 1.4, -halfZ + 0.02));
       lamps.forEach(({ lamp }, i) => lamp.position.set((i ? 1 : -1) * (halfX - 0.15), 0, halfZ - 0.15));
-      plate.position.set(1.25, 0, -halfZ + 1.85);
+      plate.position.set(-2.45, 0, -halfZ + 1.5);
       rangoli.position.z = halfZ * 0.18;
     },
     update(time: number) {

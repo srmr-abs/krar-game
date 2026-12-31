@@ -93,6 +93,20 @@ body {
   pointer-events: auto;
 }
 
+/* On a phone: three buttons to a row, so they leave more room for the plates. */
+@media (max-width: 700px) {
+  #share-buttons {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: 100%;
+  }
+
+  #share-buttons button {
+    padding: 4px 6px;
+    font-size: 13px;
+  }
+}
+
 #share-buttons button {
   touch-action: manipulation;
   min-height: 44px;

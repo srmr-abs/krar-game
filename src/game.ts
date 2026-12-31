@@ -30,8 +30,8 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
   const momCat = createCat('mom');
   const childCat = createCat('child');
   const basket = createBasket();
-  const tossed = createModak(1.2);
-  const dropped = createModak(1.2);
+  const tossed = createModak(1.9);
+  const dropped = createModak(1.7);
   const garlands = [createGarland(), createGarland()];
   const shadows = [new THREE.Group(), new THREE.Group(), new THREE.Group(), new THREE.Group()];
   shadows.forEach((s, i) => addShadow(s, [0.4, 0.55, 0.4, 0.28][i])); // mouse, mom, child, tossed modak
@@ -62,10 +62,10 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
     scene.add(mesh);
     return mesh;
   };
-  const bigPlate = makePlate('#ffd166', 1);
-  const plates = Object.fromEntries(PLATES.map((p) => [p, makePlate(PLATE_COLOURS[p], 0.85)])) as Record<Plate, THREE.Mesh>;
+  const bigPlate = makePlate('#118ab2', 1.45);
+  const plates = Object.fromEntries(PLATES.map((p) => [p, makePlate(PLATE_COLOURS[p], p === 'ganesha' ? 0.85 : 1.4)])) as Record<Plate, THREE.Mesh>;
   const sweets = Array.from({ length: Math.max(...SHARING.map((s) => s.total)) }, () => {
-    const sweet = createModak(0.85);
+    const sweet = createModak(1.45);
     scene.add(sweet);
     return sweet;
   });
@@ -98,8 +98,15 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
     const { halfX, halfZ } = game;
     const tilt = THREE.MathUtils.degToRad(48);
     const top = Math.max(0.35, 1 - 190 / innerHeight); // leave room for the chapter name
-    const foot = game.chapter === 4 ? 260 : 130; // and for the help line and buttons
+    // Chapter 4 has a row of buttons down there; on a narrow screen they take several rows.
+    const foot = game.chapter !== 4 ? 130 : innerWidth > 700 ? 200 : 340;
     const bottom = -Math.max(0.35, 1 - foot / innerHeight);
+    // Chapter 4 only needs the plates and the cats, so the camera comes in closer.
+    const sharingNow = game.chapter === 4;
+    const wide = sharingNow ? Math.min(halfX, platePlace('child').x + 1.45) : halfX;
+    // Mooshika's plate, at the front, only needs to be seen when it is in the round.
+    const last: Plate = game.chapter === 4 && SHARING[game.round].sharers.includes('mouse') ? 'mouse' : 'child';
+    const deep = sharingNow ? platePlace(last).z + 1.5 : halfZ;
     let near = 4;
     let far = 90;
     for (let i = 0; i < 22; i++) {
@@ -109,8 +116,8 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
       camera.updateMatrixWorld();
       let fits = true;
       for (const [x, y, z] of [
-        [-halfX - 0.3, 0, halfZ + 0.3], [halfX + 0.3, 0, halfZ + 0.3],
-        [-halfX - 0.3, 1.8, -halfZ], [halfX + 0.3, 1.8, -halfZ], [0, 3.2, -halfZ + 0.9],
+        [-wide - 0.3, 0, deep + 0.3], [wide + 0.3, 0, deep + 0.3],
+        [-wide - 0.3, 1.8, -halfZ], [wide + 0.3, 1.8, -halfZ], [0, 4.3, -halfZ + 0.6],
       ]) {
         probe.set(x, y, z).project(camera);
         if (Math.abs(probe.x) > 0.98 || probe.y > top || probe.y < bottom) fits = false;
@@ -128,7 +135,7 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
     game = [createToss, createChase, createRescue, createShare][index](halfX, halfZ);
     courtyard.plate.visible = game.chapter !== 4;
     courtyard.setSize(halfX, halfZ);
-    ganesha.group.position.set(0, 0, -halfZ + 0.9);
+    ganesha.group.position.set(0, 0, -halfZ + 1);
     courtyard.gate.visible = game.chapter === 3;
     if (game.chapter === 3) courtyard.gate.position.set(game.gate.x, 0, game.gate.z);
     said.mom = said.child = said.mouse = 0;
@@ -229,6 +236,7 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
     for (const plate of PLATES) $(`#give-${plate}`).hidden = plate !== 'ganesha' && !sharers.includes(plate);
     $('#check').textContent = 'Check';
     $('#answer').textContent = '';
+    frame();
   }
 
   const sharing = () => (mode === 'play' && wait <= 0 && game.chapter === 4 ? game : null);
@@ -425,7 +433,7 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
       if (g.modak.active) {
         dropped.visible = true;
         dropped.position.set(g.modak.x, 0, g.modak.z);
-        dropped.scale.setScalar(1.2 * (1 - Math.min(0.8, g.modak.eating * 0.4)));
+        dropped.scale.setScalar(1.7 * (1 - Math.min(0.8, g.modak.eating * 0.4)));
       }
     }
     mouse.animate(dt, time, g.chapter !== 4 && g.mouse.moving);
@@ -443,25 +451,25 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
     shadows[2].position.set(childCat.group.position.x, 0, childCat.group.position.z);
   }
 
-  // Where each plate sits. Ganesha's is in front of the throne.
+  // Where each plate sits. On a narrow screen they are drawn closer together, so they look bigger.
   function platePlace(plate: Plate): Point {
     const { halfX, halfZ } = game;
-    const side = Math.min(3.5, halfX - 1.5);
-    if (plate === 'ganesha') return { x: 0, z: -halfZ + 2.6 };
-    if (plate === 'mom') return { x: -side, z: halfZ * 0.25 };
-    if (plate === 'child') return { x: side, z: halfZ * 0.25 };
-    return { x: 0, z: halfZ * 0.6 };
+    const narrow = halfZ > halfX;
+    if (plate === 'ganesha') return { x: 0, z: -halfZ + 2.8 };
+    if (plate === 'mouse') return { x: 0, z: narrow ? 4.8 : 3.35 };
+    const side = narrow ? 1.55 : 3.45;
+    return { x: plate === 'mom' ? -side : side, z: narrow ? 2.1 : 1.3 };
   }
 
-  const big = (): Point => ({ x: 0, z: game.halfZ * 0.04 });
+  const big = (): Point => ({ x: 0, z: game.halfZ > game.halfX ? -1 : 0.5 });
 
   // The n-th modak on a plate: one in the middle, six around it, then a second layer.
   function onPlate(at: Point, n: number) {
     const layer = Math.floor(n / 7);
     const spot = n % 7;
     const angle = (spot / 6) * Math.PI * 2;
-    const r = spot === 0 ? 0 : 0.5;
-    return [at.x + Math.cos(angle) * r, 0.1 + layer * 0.32, at.z + Math.sin(angle) * r] as const;
+    const r = spot === 0 ? 0 : 0.95;
+    return [at.x + Math.cos(angle) * r, 0.1 + layer * 0.65, at.z + Math.sin(angle) * r] as const;
   }
 
   function drawSharing(g: Extract<Chapter, { chapter: 4 }>, dt: number) {
@@ -474,11 +482,16 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
       plates[plate].position.set(at.x, 0.05, at.z);
     }
     momCat.group.visible = childCat.group.visible = true;
-    const behind = (plate: Plate) => ({ x: platePlace(plate).x, z: platePlace(plate).z - 1.35 });
+    const narrow = g.halfZ > g.halfX;
+    const behind = (plate: Plate) => {
+      const at = platePlace(plate);
+      return { x: narrow ? Math.sign(at.x) * 2.35 : at.x, z: at.z - (narrow ? 2 : 1.85) };
+    };
     place(momCat, behind('mom'), { x: 0.3, z: 1 }, dt);
     place(childCat, behind('child'), { x: -0.3, z: 1 }, dt);
     const third = platePlace('mouse');
-    place(mouse, sharers.includes('mouse') ? { x: third.x - 1.3, z: third.z } : { x: -1.8, z: middle.z - 1 }, { x: 0.5, z: 1 }, dt);
+    const waiting = { x: -2.2, z: middle.z - (narrow ? 1.6 : 1.2) };
+    place(mouse, sharers.includes('mouse') ? { x: third.x - 2, z: third.z } : waiting, { x: 0.5, z: 1 }, dt);
     momCat.animate(dt, time, false, !g.solved);
     childCat.animate(dt, time, false, !g.solved);
 
@@ -489,9 +502,12 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
       sweet.visible = i < total;
       if (i >= total) return;
       const plate = g.given[i];
-      const [x, y, z] = plate
-        ? onPlate(platePlace(plate), (count[plate] = (count[plate] ?? -1) + 1))
-        : onPlate(middle, onPile++);
+      const n = plate ? (count[plate] = (count[plate] ?? -1) + 1) : onPile++;
+      // Ganesha's plate is small, so leftovers sit side by side.
+      const [x, y, z] =
+        plate === 'ganesha'
+          ? [platePlace(plate).x + (n % 2 ? 0.42 : -0.42), 0.1 + Math.floor(n / 2) * 0.65, platePlace(plate).z]
+          : onPlate(plate ? platePlace(plate) : middle, n);
       const ease = Math.min(1, dt * 9);
       const nx = sweet.position.x + (x - sweet.position.x) * ease;
       const nz = sweet.position.z + (z - sweet.position.z) * ease;
@@ -561,7 +577,7 @@ export function createGame({ scene, camera }: Stage, resume = 0) {
       const shown = talking && game.chapter === 4 && plates[plate].visible;
       if (shown && game.chapter === 4) labels[plate].textContent = `${PLATE_NAMES[plate]}: ${plateCount(game, plate)}`;
       const at = platePlace(plate);
-      pin(labels[plate], { x: at.x, z: at.z + 0.95 }, 0.1, shown);
+      pin(labels[plate], { x: at.x, z: at.z + 1.3 }, 0.1, shown);
     }
     if (talking && game.chapter === 4) {
       const left = pileCount(game);

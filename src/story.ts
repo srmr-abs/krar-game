@@ -130,7 +130,7 @@ const runner = (x: number, z: number): Runner => ({ x, z, faceX: 0, faceZ: 1, mo
 const clampTo = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
 
 // Ganesha sits against the back wall. Nobody walks through the throne.
-export const THRONE = { halfWidth: 1.7, depth: 2.1 };
+export const THRONE = { halfWidth: 2, depth: 2.4 };
 
 function keepInside(chapter: Base, who: Point) {
   who.x = clampTo(who.x, chapter.halfX - 0.5);
